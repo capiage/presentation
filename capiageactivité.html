@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cerveau sous Pression (Avec option Rejouer)</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@400;700;900&display=swap');
+
+        :root {
+            --bg-dark: #0f172a;
+            --primary: #38bdf8;
+            --green: #4ade80;
+            --yellow: #facc15;
+            --text: #f1f5f9;
+        }
+
+        * { box-sizing: border-box; user-select: none; }
+
+        body {
+            margin: 0;
+            font-family: 'Exo 2', sans-serif;
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(30, 41, 59, 1) 0%, rgba(15, 23, 42, 1) 100%),
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .screen {
+            position: absolute; width: 100%; height: 100%;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            text-align: center;
+            z-index: 10;
+            transition: opacity 0.4s ease-in-out;
+            padding: 20px;
+        }
+
+        .hidden { opacity: 0; pointer-events: none; z-index: -10; display: none !important; }
+
+        h1 {
+            font-size: 3.5rem; margin: 0 0 20px 0; text-transform: uppercase;
+            background: -webkit-linear-gradient(#fff, #94a3b8);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(56, 189, 248, 0.4); line-height: 1.1;
+        }
+
+        h2 { font-size: 1.5rem; color: #64748b; font-weight: 400; margin-top: 0; text-transform: uppercase; letter-spacing: 2px;}
+
+        /* LÉGENDE */
+        .legend-box {
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            padding: 25px; border-radius: 12px; margin-bottom: 30px;
+            text-align: left; max-width: 800px;
+        }
+        .l-row { display: flex; align-items: center; margin-bottom: 15px; font-size: 1.1rem;}
+        .l-badge { width: 140px; text-align: center; padding: 6px; border-radius: 6px; font-weight: bold; margin-right: 20px; font-size: 0.9rem; text-transform: uppercase;}
+        .badge-w { border: 2px solid white; color: white; background: rgba(255,255,255,0.05);}
+        .badge-g { border: 2px solid var(--green); color: var(--green); background: rgba(74, 222, 128, 0.05);}
+        .badge-y { border: 2px solid var(--yellow); color: var(--yellow); background: rgba(250, 204, 21, 0.05);}
+
+        /* BOUTONS */
+        .btn-container { display: flex; gap: 20px; justify-content: center; }
+
+        .btn {
+            background: rgba(30, 41, 59, 0.6);
+            color: white; border: 1px solid rgba(255,255,255,0.1);
+            padding: 1.2rem 2.5rem;
+            font-size: 1.4rem; font-family: 'Exo 2', sans-serif; font-weight: 800;
+            text-transform: uppercase; border-radius: 8px; cursor: pointer; transition: all 0.2s ease;
+            box-shadow: 0 5px 0 rgba(0,0,0,0.2); min-width: 200px;
+        }
+        .btn:hover { border-color: var(--primary); color: var(--primary); transform: translateY(-3px);}
+
+        /* BOUTONS ACTIONS FIN */
+        .end-actions {
+            display: flex; flex-direction: column; gap: 15px; margin-top: 30px;
+            width: 100%; align-items: center;
+        }
+
+        .btn-check {
+            background: linear-gradient(135deg, #059669, #047857);
+            border: none; padding: 1rem 3rem; color:white;
+            font-size: 1.5rem; font-weight: 800; text-transform: uppercase;
+            border-radius: 12px; cursor: pointer; box-shadow: 0 10px 40px rgba(4, 120, 87, 0.4);
+            min-width: 350px;
+        }
+        
+        .btn-replay {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            border: none; padding: 0.8rem 2rem; color:white;
+            font-size: 1.2rem; font-weight: 700; text-transform: uppercase;
+            border-radius: 12px; cursor: pointer;
+            min-width: 350px;
+        }
+
+        .btn-menu {
+            background: transparent; border: 1px solid rgba(255,255,255,0.3);
+            color: #94a3b8; padding: 10px 30px;
+            border-radius: 30px; cursor: pointer; font-weight: bold; text-transform: uppercase;
+            margin-top: 10px;
+        }
+        .btn-menu:hover { border-color: white; color: white; }
+
+        .btn-fixed { position: fixed; bottom: 30px; left: 30px; padding: 10px 20px; background: #334155; border:none; color:white; border-radius:5px; opacity: 0.6; cursor:pointer;}
+
+        /* JEU */
+        #game-area { width: 100%; height: 100%; position: relative; }
+
+        .flash-card {
+            position: absolute; left: 50%; top: 50%;
+            transform: translate(-50%, -50%);
+            padding: 2rem 4rem; border-radius: 16px;
+            font-size: 3rem; font-weight: 900;
+            text-align: center; white-space: nowrap; opacity: 0;
+            animation: appear 5.5s forwards;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+            backdrop-filter: blur(10px);
+        }
+
+        .card-w { border: 4px solid rgba(255,255,255,0.7); background: #1e293b; color: white; z-index: 100; }
+        .card-g { border: 4px solid var(--green); background: #064e3b; color: var(--green); z-index: 200; }
+        .card-y { border: 4px solid var(--yellow); background: #451a03; color: var(--yellow); z-index: 200; font-size: 1.8rem; font-style: italic; white-space: normal; max-width: 500px;}
+
+        .count-badge {
+            position: absolute; top:-25px; left:-25px;
+            width:60px; height:60px; background:var(--primary);
+            color: black; font-size:2rem; font-weight:bold;
+            border-radius:50%; display:flex; align-items:center; justify-content:center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5); border: 3px solid white;
+        }
+
+        @keyframes appear {
+            0% { opacity:0; transform:translate(-50%,-50%) scale(0.8); }
+            10% { opacity:1; transform:translate(-50%,-50%) scale(1); }
+            85% { opacity:1; transform:translate(-50%,-50%) scale(1); }
+            100% { opacity:0; transform:translate(-50%,-60%) scale(1.05); pointer-events:none;}
+        }
+
+        /* CORRIGÉ */
+        #scr-key { justify-content: flex-start; padding-top: 40px; }
+        .answer-list { width: 100%; max-width: 900px; padding-bottom: 100px; text-align: left; overflow-y: auto; flex-grow: 1; }
+        .section-title { font-size: 1.2rem; color: #94a3b8; border-bottom: 1px solid #334155; margin-top: 30px; padding-bottom: 5px; text-transform: uppercase; letter-spacing: 1px;}
+        .key-row { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.03); border-radius: 8px; padding: 15px; margin-bottom: 10px; border-left: 4px solid transparent; }
+        .row-w { border-left-color: white; }
+        .row-g { border-left-color: var(--green); background: rgba(74, 222, 128, 0.05); }
+        .row-y { border-left-color: var(--yellow); }
+        .k-left { display:flex; align-items:center; gap: 15px; font-size: 1.3rem; color:white; font-weight:bold;}
+        .k-idx { color: var(--primary); }
+
+    </style>
+</head>
+<body>
+
+    <!-- SCREEN 1: MENU -->
+    <div id="scr-menu" class="screen">
+        <h1>Cerveau Sous Pression</h1>
+        <h2>Test de charge cognitive</h2>
+
+        <div class="legend-box">
+            <div class="l-row"><div class="l-badge badge-w">Séquence</div><div>Cartes Blanches. <strong>Retenez l'ordre.</strong></div></div>
+            <div class="l-row"><div class="l-badge badge-g">Paire Verte</div><div>Synonymes. Associez-les.</div></div>
+            <div class="l-row"><div class="l-badge badge-y">Définition</div><div>Cartes Jaunes. Trouvez le mot associé.</div></div>
+        </div>
+
+        <div class="btn-container">
+            <button class="btn" onclick="startNewGame(1)">Essai 1<br><span style="font-size:0.9rem; font-weight:400; color:#94a3b8">5 Mots (Simple)</span></button>
+            <button class="btn" onclick="startNewGame(2)">Essai 2<br><span style="font-size:0.9rem; font-weight:400; color:#94a3b8">10 Mots + Paires</span></button>
+            <button class="btn" onclick="startNewGame(3)">Essai 3<br><span style="font-size:0.9rem; font-weight:400; color:#94a3b8">La Totale</span></button>
+        </div>
+    </div>
+
+    <!-- SCREEN 2: JEU -->
+    <div id="scr-game" class="screen hidden">
+        <div id="game-area"></div>
+    </div>
+
+    <!-- SCREEN 3: FIN -->
+    <div id="scr-end" class="screen hidden">
+        <h1>Temps Écoulé</h1>
+        <p>Avez-vous mémorisé la séquence principale (blanc) et filtré les distractions ?</p>
+        
+        <div class="end-actions">
+            <button class="btn-check" onclick="showKey()">Voir le Corrigé</button>
+            <button class="btn-replay" onclick="replaySameGame()">&#8635; Rejouer ce niveau</button>
+            <button class="btn-menu" onclick="toScreen('scr-menu')">Nouveau Jeu (Menu)</button>
+        </div>
+    </div>
+
+    <!-- SCREEN 4: CORRIGÉ -->
+    <div id="scr-key" class="screen hidden">
+        <h1 style="font-size:2.5rem; margin-bottom:0">Corrigé <span style="font-size:1.5rem; color:#64748b">(Essai <span id="lvl-disp"></span>)</span></h1>
+        <div id="key-container" class="answer-list"></div>
+        <button class="btn-fixed" onclick="toScreen('scr-end')">Retour</button>
+    </div>
+
+<script>
+    const MAIN_DB = [
+        { word: "Cortisol",     def: "Hormone neurotoxique pour la mémoire." },
+        { word: "Sommeil",      def: "Son manque empêche la récupération." },
+        { word: "Cerveau",      def: "Organe remodelé par l'expérience." },
+        { word: "Hippocampe",   def: "Zone clé pour l'apprentissage." },
+        { word: "Examen",       def: "Source ponctuelle de pression." },
+        { word: "Mémoire",      def: "Faculté inhibée par le stress." },
+        { word: "Eustress",     def: "Bon stress qui stimule." },
+        { word: "Sédentarité",  def: "Fait de rester assis trop longtemps." },
+        { word: "Adrénaline",   def: "Neurotransmetteur de l'action." },
+        { word: "École",        def: "Lieu d'apprentissage ou de stress." },
+        { word: "Devoirs",      def: "Tâche empiétant sur le repos." },
+        { word: "Échec",        def: "Peur principale de l'élève." }
+    ];
+
+    const PAIRS_DB = [
+        ["Angoisse", "Anxiété"], ["Tension", "Pression"],
+        ["Fatigue", "Épuisement"], ["Vitesse", "Rapidité"], ["Panique", "Crise"]
+    ];
+
+    // Variables de "Session" (qui gardent les données pour le Replay)
+    let eventsLine = [];
+    let savedMain = [];
+    let savedPairs = [];
+    let savedDefs = [];
+    let currentLvl = 1;
+    let sequenceSpeed = 4500;
+
+    // --- A. GÉNÉRATION (Appelé par le Menu) ---
+    function startNewGame(lvl) {
+        currentLvl = lvl;
+        let count = (lvl === 1) ? 5 : 10;
+        sequenceSpeed = 4500; 
+
+        // 1. Mélange initial
+        let pool = [...MAIN_DB].sort(() => 0.5 - Math.random());
+        savedMain = pool.slice(0, count);
+
+        // 2. Choix Distractions
+        savedPairs = [];
+        savedDefs = [];
+
+        if (lvl >= 2) {
+            let pPool = [...PAIRS_DB].sort(() => 0.5 - Math.random());
+            savedPairs = pPool.slice(0, 2);
+        }
+
+        if (lvl === 3) {
+            let indices = Array.from({length: count}, (_,i)=>i).sort(()=>0.5-Math.random());
+            let pickedIndices = indices.slice(0, 2);
+            pickedIndices.forEach(idx => {
+                savedDefs.push({ triggerWord: savedMain[idx].word, text: savedMain[idx].def });
+            });
+        }
+
+        // 3. Construction de la Timeline (Ordre d'apparition)
+        // Blancs (fixe relative) + Distracteurs (aléatoire)
+        let mainSeq = savedMain.map((item,i) => ({type:'WHITE', txt:item.word, num:i+1}));
+        let distractors = [];
+        
+        savedPairs.forEach(p => { 
+            distractors.push({type:'GREEN', txt:p[0]}); 
+            distractors.push({type:'GREEN', txt:p[1]}); 
+        });
+        
+        savedDefs.forEach(d => { 
+            distractors.push({type:'YELLOW', txt:d.text}); 
+        });
+        
+        distractors.sort(() => 0.5 - Math.random()); // Mélanger les distracteurs entre eux
+
+        // Insertion
+        eventsLine = [];
+        let m=0, d=0;
+        let total = mainSeq.length + distractors.length;
+
+        // Algo de mix simple
+        while(eventsLine.length < total) {
+            // Si plus de blancs, on vide les distracteurs
+            if(m >= mainSeq.length) { eventsLine.push(distractors[d++]); continue; }
+            // Si plus de distracteurs, on vide les blancs
+            if(d >= distractors.length) { eventsLine.push(mainSeq[m++]); continue; }
+            
+            // Random choice (60% blanc / 40% distraction)
+            if(Math.random() > 0.4) { eventsLine.push(mainSeq[m++]); }
+            else { eventsLine.push(distractors[d++]); }
+        }
+
+        runGameVisuals();
+    }
+
+    // --- B. REPLAY (Appelé par Bouton Fin) ---
+    function replaySameGame() {
+        // On ne change AUCUNE donnée, on relance juste l'anim
+        runGameVisuals();
+    }
+
+    // --- C. EXÉCUTION VISUELLE ---
+    function runGameVisuals() {
+        toScreen('scr-game');
+        document.getElementById('game-area').innerHTML = '';
+        
+        let i = 0;
+        
+        // Timer Loop
+        function next() {
+            if(i >= eventsLine.length) {
+                setTimeout(() => toScreen('scr-end'), 2500);
+                return;
+            }
+            spawnCard(eventsLine[i]);
+            i++;
+            setTimeout(next, sequenceSpeed);
+        }
+        
+        setTimeout(next, 1000);
+    }
+
+    function spawnCard(evt) {
+        const div = document.createElement('div');
+        if (evt.type === 'WHITE') {
+            div.className = 'flash-card card-w';
+            div.innerHTML = `<div class="count-badge">${evt.num}</div>${evt.txt}`;
+        } else if (evt.type === 'GREEN') {
+            div.className = 'flash-card card-g';
+            div.innerText = evt.txt;
+        } else {
+            div.className = 'flash-card card-y';
+            div.innerText = evt.txt;
+        }
+
+        let x = 35 + Math.random()*30; // Zone 35%-65% (Centre)
+        let y = 35 + Math.random()*30;
+        let r = Math.random()*10 - 5;
+        
+        div.style.left = x + '%'; div.style.top = y + '%';
+        div.style.transform = `translate(-50%, -50%) rotate(${r}deg)`;
+
+        document.getElementById('game-area').appendChild(div);
+        setTimeout(() => div.remove(), 6000);
+    }
+
+    // --- KEY SCREEN ---
+    function showKey() {
+        document.getElementById('lvl-disp').innerText = currentLvl;
+        const c = document.getElementById('key-container');
+        c.innerHTML = '';
+
+        // 1. MAIN
+        let h = `<div class="section-title">1. Séquence Principale</div>`;
+        savedMain.forEach((o,i) => {
+            h += `<div class="key-row row-w"><div class="k-left"><span class="k-idx">#${i+1}</span> ${o.word}</div></div>`;
+        });
+
+        // 2. GREEN
+        if(savedPairs.length > 0) {
+            h += `<div class="section-title" style="color:var(--green)">2. Paires Vertes</div>`;
+            savedPairs.forEach(p => {
+                h += `<div class="key-row row-g"><div style="color:var(--green); font-size:1.2rem; font-weight:bold">${p[0]} &harr; ${p[1]}</div></div>`;
+            });
+        }
+
+        // 3. YELLOW
+        if(savedDefs.length > 0) {
+            h += `<div class="section-title" style="color:var(--yellow)">3. Définitions Jaunes</div>`;
+            savedDefs.forEach(d => {
+                h += `<div class="key-row row-y"><div style="color:white; font-size:1.1rem">${d.text}</div><div style="color:var(--primary);font-weight:bold">(Pour: ${d.triggerWord})</div></div>`;
+            });
+        }
+        c.innerHTML = h;
+        toScreen('scr-key');
+    }
+
+    function toScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => {
+            s.classList.add('hidden'); s.style.display = 'none';
+        });
+        const t = document.getElementById(id);
+        t.style.display = 'flex';
+        requestAnimationFrame(() => t.classList.remove('hidden'));
+    }
+</script>
+</body>
+</html>
